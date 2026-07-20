@@ -1,0 +1,33 @@
+services:
+  playwright-mcp:
+    # Imagen oficial o construida a partir de mcr.microsoft.com/playwright
+    image: mcr.microsoft.com/playwright:jammy
+    # npx @playwright/mcp@latest --port 8931 --headless
+    command: >
+      bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp --port 8931 --headless"
+    ports:
+      - "8931:8931"
+    networks:
+      - agente-net
+    # Necesario para que playwright pueda correr navegadores
+    ipc: host
+    security_opt:
+      - seccomp:unconfined
+
+  agente:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ./data:/data
+      - ./secrets:/secrets:ro
+    depends_on:
+      - playwright-mcp
+    networks:
+      - agente-net
+    # Para que los reportes no queden como root, descomentar y ajustar al UID:GID del host
+    # user: "1000:1000"
+
+networks:
+  agente-net:
+    driver: bridge
