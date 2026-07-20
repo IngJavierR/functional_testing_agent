@@ -25,7 +25,7 @@ def extraer_imagenes_de_mensajes(messages) -> list[bytes]:
     imagenes = []
     for msg in messages:
         # Los mensajes de herramienta en LangChain suelen ser ToolMessage
-        if hasattr(msg, "name") and "screenshot" in msg.name.lower() and hasattr(msg, "content"):
+        if getattr(msg, "name", None) and "screenshot" in msg.name.lower() and hasattr(msg, "content"):
             content = msg.content
             # Intentar parsear el contenido
             if isinstance(content, str):

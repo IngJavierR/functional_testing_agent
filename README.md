@@ -74,8 +74,9 @@ docker run -d \
   -p 8931:8931 \
   --ipc=host \
   --security-opt seccomp=unconfined \
+  -e HOST=0.0.0.0 \
   mcr.microsoft.com/playwright:jammy \
-  bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp --port 8931 --headless"
+  bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp --port 8931 --host 0.0.0.0 --headless"
 ```
 
 ### Ejecución Programada (Cron)

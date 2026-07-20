@@ -2,9 +2,9 @@ services:
   playwright-mcp:
     # Imagen oficial o construida a partir de mcr.microsoft.com/playwright
     image: mcr.microsoft.com/playwright:jammy
-    # npx @playwright/mcp@latest --port 8931 --headless
+    # npx @playwright/mcp@latest --port 8931 --host 0.0.0.0 --headless
     command: >
-      bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp --port 8931 --headless"
+      bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp --port 8931 --host 0.0.0.0 --headless"
     ports:
       - "8931:8931"
     networks:
