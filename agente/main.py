@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 
 from langchain_core.tools import StructuredTool
 
+import re
+
 def extraer_imagenes_de_mensajes(messages) -> list[bytes]:
     """
     Extrae las imágenes de los mensajes del agente.
@@ -34,14 +36,30 @@ def extraer_imagenes_de_mensajes(messages) -> list[bytes]:
             content = msg.content
             # Intentar parsear el contenido
             if isinstance(content, str):
-                try:
-                    parsed = json.loads(content)
-                    if isinstance(parsed, list):
-                        for item in parsed:
-                            if isinstance(item, dict) and item.get("type") == "image":
-                                imagenes.append(base64.b64decode(item.get("data", "")))
-                except json.JSONDecodeError:
-                    pass
+                # Si el contenido es un error de "Tool result too large", extraemos la base64 con regex
+                if "Tool result too large" in content:
+                    match = re.search(r'"base64":\s*"([^"]*)', content)
+                    if match:
+                        b64_str = match.group(1)
+                        # Limpiar caracteres raros que pueda haber metido el truncado
+                        b64_str = re.sub(r'[^A-Za-z0-9+/=]', '', b64_str)
+                        # Añadir padding si es necesario
+                        padding = len(b64_str) % 4
+                        if padding:
+                            b64_str += "=" * (4 - padding)
+                        try:
+                            imagenes.append(base64.b64decode(b64_str))
+                        except Exception as e:
+                            logger.error(f"Error decodificando imagen truncada: {e}")
+                else:
+                    try:
+                        parsed = json.loads(content)
+                        if isinstance(parsed, list):
+                            for item in parsed:
+                                if isinstance(item, dict) and item.get("type") == "image":
+                                    imagenes.append(base64.b64decode(item.get("data", "")))
+                    except json.JSONDecodeError:
+                        pass
             elif isinstance(content, list):
                 for item in content:
                     if isinstance(item, dict) and item.get("type") == "image":
