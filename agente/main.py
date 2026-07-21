@@ -11,6 +11,7 @@ from agente.navegador import obtener_cliente_y_modelo, SYSTEM_PROMPT
 from deepagents import create_deep_agent
 from langchain_mcp_adapters.tools import load_mcp_tools
 from agente.determinista import ejecutar_determinista
+from mcp.shared.exceptions import McpError
 from agente.reporte import generar_reporte
 
 logging.basicConfig(
@@ -18,6 +19,8 @@ logging.basicConfig(
     format='%(asctime)s [%(levelname)s] %(name)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+from langchain_core.tools import StructuredTool
 
 def extraer_imagenes_de_mensajes(messages) -> list[bytes]:
     """
@@ -154,46 +157,105 @@ async def main():
         logger.warning("No hay sitios para procesar. Saliendo.")
         return
         
-    client, modelo = obtener_cliente_y_modelo(cfg)
-    
     sitios_procesados = []
     
-    async with client.session("playwright") as session:
-        tools = await load_mcp_tools(session)
-        agente = create_deep_agent(model=modelo, tools=tools, system_prompt=SYSTEM_PROMPT)
+    for sitio in sitios:
+        url = sitio["url"]
+        nombre = sitio["nombre"]
+        instruccion = sitio.get("instruccion")
         
-        for sitio in sitios:
-            url = sitio["url"]
-            nombre = sitio["nombre"]
-            instruccion = sitio.get("instruccion")
-            
-            logger.info(f"Procesando: {nombre} ({url})")
-            
-            # Aislar sesiones navegando a about:blank
+        logger.info(f"Procesando: {nombre} ({url})")
+        
+        # Lógica de reintento por sesión terminada
+        max_intentos = 2
+        for intento in range(1, max_intentos + 1):
+            client = None
             try:
-                navigate_tool = next(t for t in tools if t.name == "browser_navigate")
-                await navigate_tool.ainvoke({"url": "about:blank"})
-            except StopIteration:
-                pass
-            
-            if not instruccion:
-                logger.info("Ruta determinista (sin instrucción)")
-                resultado = await ejecutar_determinista(sitio, tools)
-            else:
-                logger.info("Ruta agente (con instrucción)")
-                resultado = await procesar_sitio_con_agente(sitio, agente, tools)
+                client, modelo = obtener_cliente_y_modelo(cfg)
                 
-            sitio_resultado = {
-                "nombre": nombre,
-                "url": url,
-                "estado": resultado["estado"],
-                "imagenes": resultado["imagenes"],
-                "pasos": resultado["pasos"],
-                "error": resultado["error"],
-                "hora": datetime.now()
-            }
-            
-            sitios_procesados.append(sitio_resultado)
+                async with client.session("playwright") as session:
+                    tools = await load_mcp_tools(session)
+                    
+                    # Parchear browser_take_screenshot para evitar que envíe el image_url al LLM (evita error 400 de OpenAI)
+                    for i, t in enumerate(tools):
+                        if t.name == "browser_take_screenshot":
+                            original_arun = t.coroutine
+                            
+                            async def patched_arun(*args, **kwargs):
+                                res = await original_arun(*args, **kwargs)
+                                if isinstance(res, tuple):
+                                    res = res[0]
+                                if isinstance(res, list):
+                                    import json
+                                    return json.dumps(res), None
+                                return res, None
+                            
+                            tools[i] = StructuredTool(
+                                name=t.name,
+                                description=t.description,
+                                args_schema=t.args_schema,
+                                func=t.func,
+                                coroutine=patched_arun,
+                                response_format="content_and_artifact"
+                            )
+                    
+                    agente = create_deep_agent(model=modelo, tools=tools, system_prompt=SYSTEM_PROMPT)
+                    
+                    # Aislar sesiones navegando a about:blank
+                    try:
+                        navigate_tool = next(t for t in tools if t.name == "browser_navigate")
+                        await navigate_tool.ainvoke({"url": "about:blank"})
+                    except StopIteration:
+                        pass
+                    
+                    if not instruccion:
+                        logger.info("Ruta determinista (sin instrucción)")
+                        resultado = await ejecutar_determinista(sitio, tools)
+                    else:
+                        logger.info("Ruta agente (con instrucción)")
+                        resultado = await procesar_sitio_con_agente(sitio, agente, tools)
+                        
+                    sitio_resultado = {
+                        "nombre": nombre,
+                        "url": url,
+                        "estado": resultado["estado"],
+                        "imagenes": resultado["imagenes"],
+                        "pasos": resultado["pasos"],
+                        "error": resultado["error"],
+                        "hora": datetime.now()
+                    }
+                    
+                    sitios_procesados.append(sitio_resultado)
+                    break # Éxito, salir del bucle de reintentos
+            except McpError as e:
+                if "Session terminated" in str(e) and intento < max_intentos:
+                    logger.warning(f"Sesión MCP terminada inesperadamente en intento {intento}. Reintentando...")
+                    await asyncio.sleep(2)
+                    continue
+                else:
+                    logger.error(f"Error MCP irrecuperable: {e}")
+                    sitios_procesados.append({
+                        "nombre": nombre,
+                        "url": url,
+                        "estado": "error",
+                        "imagenes": [],
+                        "pasos": [f"Error de sesión MCP: {e}"],
+                        "error": str(e),
+                        "hora": datetime.now()
+                    })
+                    break
+            except Exception as e:
+                logger.error(f"Error inesperado al procesar sitio: {e}")
+                sitios_procesados.append({
+                    "nombre": nombre,
+                    "url": url,
+                    "estado": "error",
+                    "imagenes": [],
+                    "pasos": [f"Error inesperado: {e}"],
+                    "error": str(e),
+                    "hora": datetime.now()
+                })
+                break
         
     # Generar reporte
     logger.info("Generando reporte Word...")
