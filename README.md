@@ -76,7 +76,7 @@ docker run -d \
   --security-opt seccomp=unconfined \
   -e HOST=0.0.0.0 \
   mcr.microsoft.com/playwright:jammy \
-  bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp --port 8931 --host 0.0.0.0 --headless"
+  bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp install-browser firefox && npx @playwright/mcp --port 8931 --host 0.0.0.0 --headless --browser firefox"
 ```
 
 ### Ejecución Programada (Cron)
