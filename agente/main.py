@@ -83,7 +83,7 @@ async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
         
         mensajes = resultado.get("messages", [])
         
-        captura_path = f"/data/capturas/{filename}"
+        captura_path = f"{cfg.outdir_capturas}/{filename}"
         if os.path.exists(captura_path):
             with open(captura_path, "rb") as f:
                 imagenes = [f.read()]

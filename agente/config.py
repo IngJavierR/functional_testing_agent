@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     mcp_transport: str = Field(default="streamable_http", alias="MCP_TRANSPORT")
     input_file: str = Field(default="/data/sitios.xlsx", alias="INPUT")
     outdir: str = Field(default="/data/reportes", alias="OUTDIR")
+    outdir_capturas: str = Field(default="/data/capturas", alias="OUTDIR_CAPTURAS")
     secrets_file: str = Field(default="/secrets/credenciales.json", alias="SECRETS")
     title: str = Field(default="Reporte de capturas de sitios web", alias="TITLE")
     max_pasos: int = Field(default=25, alias="MAX_PASOS")
