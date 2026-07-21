@@ -7,7 +7,9 @@ import json
 from agente.config import cfg
 from agente.excel import leer_sitios
 from agente.credenciales import resolver
-from agente.navegador import construir_agente
+from agente.navegador import obtener_cliente_y_modelo, SYSTEM_PROMPT
+from deepagents import create_deep_agent
+from langchain_mcp_adapters.tools import load_mcp_tools
 from agente.determinista import ejecutar_determinista
 from agente.reporte import generar_reporte
 
@@ -43,13 +45,49 @@ def extraer_imagenes_de_mensajes(messages) -> list[bytes]:
                         imagenes.append(base64.b64decode(item.get("data", "")))
     return imagenes
 
-async def procesar_sitio_con_agente(sitio, agente) -> dict:
+async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
     """
     Procesa un sitio usando el agente LLM.
     """
     url = sitio["url"]
     instruccion = sitio["instruccion"]
     cred_ref = sitio.get("cred_ref")
+    
+    if cfg.debug_snapshot.lower() == "si":
+        logger.info("Modo debug: capturando snapshot inicial...")
+        try:
+            import os
+            navigate_tool = next(t for t in tools if t.name == "browser_navigate")
+            snapshot_tool = next(t for t in tools if t.name == "browser_snapshot")
+            screenshot_tool = next(t for t in tools if t.name == "browser_take_screenshot")
+            
+            await navigate_tool.ainvoke({"url": url})
+            await asyncio.sleep(3)
+            
+            snap_res = await snapshot_tool.ainvoke({})
+            screen_res = await screenshot_tool.ainvoke({"type": "png", "scale": "css"})
+            
+            debug_dir = f"./data/debug/{sitio['nombre'].replace(' ', '_')}"
+            os.makedirs(debug_dir, exist_ok=True)
+            
+            with open(f"{debug_dir}/snapshot.txt", "w", encoding="utf-8") as f:
+                f.write(str(snap_res))
+            
+            img_data = None
+            if isinstance(screen_res, list):
+                for item in screen_res:
+                    if isinstance(item, dict):
+                        if "base64" in item:
+                            img_data = item["base64"]
+                        elif "data" in item:
+                            img_data = item["data"]
+            
+            if img_data:
+                with open(f"{debug_dir}/screenshot.png", "wb") as f:
+                    f.write(base64.b64decode(img_data))
+                    
+        except Exception as e:
+            logger.error(f"Error en debug_snapshot: {e}")
     
     tarea = f"Ve a {url}. {instruccion}"
     
@@ -116,41 +154,46 @@ async def main():
         logger.warning("No hay sitios para procesar. Saliendo.")
         return
         
-    agente, mcp_client = await construir_agente(cfg)
-    tools = await mcp_client.get_tools()
+    client, modelo = obtener_cliente_y_modelo(cfg)
     
     sitios_procesados = []
     
-    for sitio in sitios:
-        url = sitio["url"]
-        nombre = sitio["nombre"]
-        instruccion = sitio.get("instruccion")
+    async with client.session("playwright") as session:
+        tools = await load_mcp_tools(session)
+        agente = create_deep_agent(model=modelo, tools=tools, system_prompt=SYSTEM_PROMPT)
         
-        logger.info(f"Procesando: {nombre} ({url})")
-        
-        # Reiniciar contexto del navegador entre sitios
-        # El MCP de playwright no tiene un "reset" explícito en las tools estándar,
-        # pero podemos intentar cerrar pestañas o simplemente navegar.
-        # Si el servidor MCP soporta reinicio de sesión, se debería llamar aquí.
-        
-        if not instruccion:
-            logger.info("Ruta determinista (sin instrucción)")
-            resultado = await ejecutar_determinista(sitio, tools)
-        else:
-            logger.info("Ruta agente (con instrucción)")
-            resultado = await procesar_sitio_con_agente(sitio, agente)
+        for sitio in sitios:
+            url = sitio["url"]
+            nombre = sitio["nombre"]
+            instruccion = sitio.get("instruccion")
             
-        sitio_resultado = {
-            "nombre": nombre,
-            "url": url,
-            "estado": resultado["estado"],
-            "imagenes": resultado["imagenes"],
-            "pasos": resultado["pasos"],
-            "error": resultado["error"],
-            "hora": datetime.now()
-        }
-        
-        sitios_procesados.append(sitio_resultado)
+            logger.info(f"Procesando: {nombre} ({url})")
+            
+            # Aislar sesiones navegando a about:blank
+            try:
+                navigate_tool = next(t for t in tools if t.name == "browser_navigate")
+                await navigate_tool.ainvoke({"url": "about:blank"})
+            except StopIteration:
+                pass
+            
+            if not instruccion:
+                logger.info("Ruta determinista (sin instrucción)")
+                resultado = await ejecutar_determinista(sitio, tools)
+            else:
+                logger.info("Ruta agente (con instrucción)")
+                resultado = await procesar_sitio_con_agente(sitio, agente, tools)
+                
+            sitio_resultado = {
+                "nombre": nombre,
+                "url": url,
+                "estado": resultado["estado"],
+                "imagenes": resultado["imagenes"],
+                "pasos": resultado["pasos"],
+                "error": resultado["error"],
+                "hora": datetime.now()
+            }
+            
+            sitios_procesados.append(sitio_resultado)
         
     # Generar reporte
     logger.info("Generando reporte Word...")

@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     max_pasos: int = Field(default=25, alias="MAX_PASOS")
     timeout_sitio: int = Field(default=180, alias="TIMEOUT_SITIO")
     fullpage: str = Field(default="si", alias="FULLPAGE")
+    snapshot_mode: str = Field(default="full", alias="SNAPSHOT_MODE")
+    headless: str = Field(default="si", alias="HEADLESS")
+    debug_snapshot: str = Field(default="no", alias="DEBUG_SNAPSHOT")
 
     class Config:
         env_file = ".env"
