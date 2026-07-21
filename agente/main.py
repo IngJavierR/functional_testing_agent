@@ -24,60 +24,21 @@ from langchain_core.tools import StructuredTool
 
 import re
 
-def extraer_imagenes_de_mensajes(messages) -> list[bytes]:
-    """
-    Extrae las imágenes de los mensajes del agente.
-    Busca en los ToolMessages que provienen de la herramienta de screenshot.
-    """
-    imagenes = []
-    for msg in messages:
-        # Los mensajes de herramienta en LangChain suelen ser ToolMessage
-        if getattr(msg, "name", None) and "screenshot" in msg.name.lower() and hasattr(msg, "content"):
-            content = msg.content
-            # Intentar parsear el contenido
-            if isinstance(content, str):
-                # Si el contenido es un error de "Tool result too large", extraemos la base64 con regex
-                if "Tool result too large" in content:
-                    match = re.search(r'"base64":\s*"([^"]*)', content)
-                    if match:
-                        b64_str = match.group(1)
-                        # Limpiar caracteres raros que pueda haber metido el truncado
-                        b64_str = re.sub(r'[^A-Za-z0-9+/=]', '', b64_str)
-                        # Añadir padding si es necesario
-                        padding = len(b64_str) % 4
-                        if padding:
-                            b64_str += "=" * (4 - padding)
-                        try:
-                            imagenes.append(base64.b64decode(b64_str))
-                        except Exception as e:
-                            logger.error(f"Error decodificando imagen truncada: {e}")
-                else:
-                    try:
-                        parsed = json.loads(content)
-                        if isinstance(parsed, list):
-                            for item in parsed:
-                                if isinstance(item, dict) and item.get("type") == "image":
-                                    imagenes.append(base64.b64decode(item.get("data", "")))
-                    except json.JSONDecodeError:
-                        pass
-            elif isinstance(content, list):
-                for item in content:
-                    if isinstance(item, dict) and item.get("type") == "image":
-                        imagenes.append(base64.b64decode(item.get("data", "")))
-    return imagenes
-
 async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
     """
     Procesa un sitio usando el agente LLM.
     """
+    import os
     url = sitio["url"]
     instruccion = sitio["instruccion"]
     cred_ref = sitio.get("cred_ref")
     
+    slug = re.sub(r'[^a-zA-Z0-9]', '_', sitio.get("nombre", "sitio").lower())
+    filename = f"{slug}.png"
+    
     if cfg.debug_snapshot.lower() == "si":
         logger.info("Modo debug: capturando snapshot inicial...")
         try:
-            import os
             navigate_tool = next(t for t in tools if t.name == "browser_navigate")
             snapshot_tool = next(t for t in tools if t.name == "browser_snapshot")
             screenshot_tool = next(t for t in tools if t.name == "browser_take_screenshot")
@@ -86,7 +47,7 @@ async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
             await asyncio.sleep(3)
             
             snap_res = await snapshot_tool.ainvoke({})
-            screen_res = await screenshot_tool.ainvoke({"type": "png", "scale": "css"})
+            await screenshot_tool.ainvoke({"type": "png", "scale": "css", "filename": f"debug_{filename}"})
             
             debug_dir = f"./data/debug/{sitio['nombre'].replace(' ', '_')}"
             os.makedirs(debug_dir, exist_ok=True)
@@ -94,23 +55,15 @@ async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
             with open(f"{debug_dir}/snapshot.txt", "w", encoding="utf-8") as f:
                 f.write(str(snap_res))
             
-            img_data = None
-            if isinstance(screen_res, list):
-                for item in screen_res:
-                    if isinstance(item, dict):
-                        if "base64" in item:
-                            img_data = item["base64"]
-                        elif "data" in item:
-                            img_data = item["data"]
-            
-            if img_data:
-                with open(f"{debug_dir}/screenshot.png", "wb") as f:
-                    f.write(base64.b64decode(img_data))
+            debug_captura_path = f"/data/capturas/debug_{filename}"
+            if os.path.exists(debug_captura_path):
+                with open(debug_captura_path, "rb") as src, open(f"{debug_dir}/screenshot.png", "wb") as dst:
+                    dst.write(src.read())
                     
         except Exception as e:
             logger.error(f"Error en debug_snapshot: {e}")
     
-    tarea = f"Ve a {url}. {instruccion}"
+    tarea = f"Ve a {url}. {instruccion}\nIMPORTANTE: Al tomar la captura final con browser_take_screenshot, debes usar EXACTAMENTE este filename: '{filename}'"
     
     if cred_ref:
         cred = resolver(cred_ref, cfg.secrets_file)
@@ -129,10 +82,17 @@ async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
         )
         
         mensajes = resultado.get("messages", [])
-        imagenes = extraer_imagenes_de_mensajes(mensajes)
         
-        estado = "ok" if imagenes else "error"
-        error_msg = None if imagenes else "El agente terminó pero no se encontraron capturas."
+        captura_path = f"/data/capturas/{filename}"
+        if os.path.exists(captura_path):
+            with open(captura_path, "rb") as f:
+                imagenes = [f.read()]
+            estado = "ok"
+            error_msg = None
+        else:
+            imagenes = []
+            estado = "error"
+            error_msg = f"El agente terminó pero no se encontró la captura en {captura_path}."
         
         # Extraer los pasos del agente (los mensajes del asistente)
         pasos = []
@@ -193,30 +153,6 @@ async def main():
                 
                 async with client.session("playwright") as session:
                     tools = await load_mcp_tools(session)
-                    
-                    # Parchear browser_take_screenshot para evitar que envíe el image_url al LLM (evita error 400 de OpenAI)
-                    for i, t in enumerate(tools):
-                        if t.name == "browser_take_screenshot":
-                            original_arun = t.coroutine
-                            
-                            async def patched_arun(*args, **kwargs):
-                                res = await original_arun(*args, **kwargs)
-                                if isinstance(res, tuple):
-                                    res = res[0]
-                                if isinstance(res, list):
-                                    import json
-                                    return json.dumps(res), None
-                                return res, None
-                            
-                            tools[i] = StructuredTool(
-                                name=t.name,
-                                description=t.description,
-                                args_schema=t.args_schema,
-                                func=t.func,
-                                coroutine=patched_arun,
-                                response_format="content_and_artifact"
-                            )
-                    
                     agente = create_deep_agent(model=modelo, tools=tools, system_prompt=SYSTEM_PROMPT)
                     
                     # Aislar sesiones navegando a about:blank

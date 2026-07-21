@@ -32,52 +32,24 @@ async def ejecutar_determinista(sitio: dict, tools: List[Any]) -> dict:
             logger.info(f"Esperando {espera} segundos...")
             await asyncio.sleep(espera)
             
+        import re
+        import os
+        slug = re.sub(r'[^a-zA-Z0-9]', '_', sitio.get("nombre", "sitio").lower())
+        filename = f"{slug}.png"
+            
         logger.info(f"Tomando captura de {url}")
-        # Algunos MCP de playwright usan 'fullPage' en lugar de 'pantalla_completa'
-        # o simplemente no requieren argumentos para screenshot básico.
-        screenshot_result = await tool_screenshot.ainvoke({})
-        
-        # El resultado de la tool de LangChain suele ser un string (base64) o un dict
-        # Extraer los bytes
-        import base64
-        import json
+        screenshot_result = await tool_screenshot.ainvoke({"filename": filename})
         
         img_bytes = None
-        
-        # Intentar parsear si es un string JSON
-        if isinstance(screenshot_result, str):
-            try:
-                # Si el adaptador LangChain devuelve el JSON crudo del MCP
-                parsed = json.loads(screenshot_result)
-                if isinstance(parsed, list) and len(parsed) > 0:
-                    # Formato MCP: [{"type": "image", "data": "base64..."}]
-                    for item in parsed:
-                        if isinstance(item, dict) and item.get("type") == "image":
-                            img_bytes = base64.b64decode(item.get("data", ""))
-                            break
-            except json.JSONDecodeError:
-                # Fallback: intentar decodificar el string directamente como base64
-                b64_data = screenshot_result
-                if "," in b64_data:
-                    b64_data = b64_data.split(",")[1]
-                try:
-                    img_bytes = base64.b64decode(b64_data)
-                except:
-                    pass
-        elif isinstance(screenshot_result, list):
-            # Si el adaptador ya parseó la respuesta
-            for item in screenshot_result:
-                if isinstance(item, dict) and item.get("type") == "image":
-                    img_bytes = base64.b64decode(item.get("data", ""))
-                    break
-        elif hasattr(screenshot_result, "content"):
-            # Objeto de mensaje
-            pass
+        captura_path = f"/data/capturas/{filename}"
+        if os.path.exists(captura_path):
+            with open(captura_path, "rb") as f:
+                img_bytes = f.read()
             
         if not img_bytes:
             return {
                 "estado": "error",
-                "error": "No se pudo extraer la imagen del resultado de screenshot",
+                "error": f"No se pudo extraer la imagen. Archivo no encontrado: {captura_path}",
                 "imagenes": [],
                 "pasos": [f"Navegar a {url}", "Tomar captura (falló extracción)"]
             }

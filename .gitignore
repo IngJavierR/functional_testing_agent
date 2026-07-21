@@ -225,4 +225,10 @@ pyrightconfig.json
 .history
 .ionide
 
+### custom Patch ###
+data/reportes/*.docx
+data/capturas/*.png
+data/capturas/*.log
+data/capturas/*.yml
+
 # End of https://www.toptal.com/developers/gitignore/api/python,visualstudiocode,macos

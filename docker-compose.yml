@@ -4,9 +4,11 @@ services:
     image: mcr.microsoft.com/playwright:jammy
     env_file:
       - .env
+    volumes:
+      - ./data/capturas:/data/capturas
     # npx @playwright/mcp@latest --port 8931 --host 0.0.0.0
     command: >
-      bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp install-browser firefox && npx @playwright/mcp --port 8931 --host 0.0.0.0 --browser firefox --snapshot-mode $${SNAPSHOT_MODE:-full} $$( [ \"$$HEADLESS\" = \"si\" ] && echo \"--headless\" || echo \"\" )"
+      bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp install-browser firefox && npx @playwright/mcp --port 8931 --host 0.0.0.0 --browser firefox --snapshot-mode $${SNAPSHOT_MODE:-full} $$( [ \"$$HEADLESS\" = \"si\" ] && echo \"--headless\" || echo \"\" ) --output-dir /data/capturas --image-responses omit"
     ports:
       - "8931:8931"
     networks:
