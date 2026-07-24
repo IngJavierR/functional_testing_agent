@@ -32,6 +32,8 @@ async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
     url = sitio["url"]
     instruccion = sitio["instruccion"]
     cred_ref = sitio.get("cred_ref")
+    consulta_sql = sitio.get("consulta_sql", "")
+    validar_bd = sitio.get("validar_bd", "no").lower() == "si"
     
     slug = re.sub(r'[^a-zA-Z0-9]', '_', sitio.get("nombre", "sitio").lower())
     filename = f"{slug}.png"
@@ -71,6 +73,10 @@ async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
             tarea += f" Usa estas credenciales para iniciar sesión — usuario: {cred['usuario']}, contraseña: {cred['password']}."
         else:
             logger.warning(f"No se pudieron resolver las credenciales para {cred_ref}")
+    
+    # Agregar instrucción de validación de BD si está habilitada
+    if validar_bd and consulta_sql and cfg.db_enabled.lower() == "si":
+        tarea += f"\n\nDESPUÉS de completar la acción anterior, VALIDA los datos en la base de datos ejecutando esta consulta SQL:\n{consulta_sql}\n\nCompara los datos del portal con los resultados de la BD y reporta si coinciden."
             
     logger.info(f"Invocando agente para {url}...")
     

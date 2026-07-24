@@ -7,11 +7,13 @@ Servicio automatizado que lee una lista de sitios desde un archivo Excel (`sitio
 - **Ruta Híbrida**: Si se proporciona una instrucción, el Agente LLM (DeepAgents + LangChain) la ejecutará. Si no, se realizará una captura determinista rápida.
 - **Dockerizado**: Todo se ejecuta en contenedores (Playwright MCP + Agente Python), sin necesidad de instalar navegadores localmente.
 - **Gestión de Secretos**: Soporte para resolver credenciales desde un archivo seguro de solo lectura sin exponer contraseñas en el Excel.
+- **🆕 Validación de Base de Datos**: El agente puede ejecutar consultas SQL para validar que los datos ingresados en un portal se guardaron correctamente en la BD.
 
 ## Requisitos
 
 - Docker y Docker Compose
 - Una API Key de OpenAI
+- (Opcional) Una base de datos accesible (PostgreSQL, MySQL o MongoDB)
 
 ## Estructura de Datos
 
@@ -25,6 +27,8 @@ Debe contener una hoja con los siguientes encabezados (fila 1):
 - `CredRef` (Opcional): Referencia a una credencial en el archivo de secretos.
 - `PantallaCompleta` (Opcional): `si` o `no`.
 - `EsperaSegundos` (Opcional): Segundos a esperar antes de capturar (por defecto 2).
+- **🆕 `ConsultaSQL` (Opcional)**: Consulta SQL para validar datos en BD. Ej: `SELECT * FROM usuarios WHERE email = 'test@example.com'`
+- **🆕 `ValidarBD` (Opcional)**: `si` o `no`. Si es `si`, el agente ejecutará la consulta SQL después de completar la acción en el portal.
 
 ### 2. Archivo de Secretos (`secrets/credenciales.json`)
 
@@ -46,7 +50,17 @@ Crea un directorio `secrets` en la raíz del proyecto y añade un archivo `crede
    cp .env.example .env
    ```
 2. Edita `.env` y añade tu `OPENAI_API_KEY`.
-3. (Opcional) Ajusta los parámetros como `TIMEOUT_SITIO` o `MAX_PASOS`.
+3. (Opcional) Configura la conexión a BD si deseas usar validación de datos:
+   ```env
+   DB_ENABLED=si
+   DB_TYPE=postgresql
+   DB_HOST=tu-host-bd.com
+   DB_PORT=5432
+   DB_NAME=tu_base_datos
+   DB_USER=tu_usuario
+   DB_PASSWORD=tu_contraseña
+   ```
+4. (Opcional) Ajusta otros parámetros como `TIMEOUT_SITIO` o `MAX_PASOS`.
 
 ## Ejecución
 
@@ -88,6 +102,32 @@ Puedes añadir una tarea cron en tu host para ejecutarlo periódicamente:
 0 8 * * * cd /ruta/al/proyecto/capturas-agente && docker compose run --rm agente >> /var/log/capturas.log 2>&1
 ```
 
+## 🆕 Validación de Base de Datos
+
+### Caso de Uso
+
+Tu agente puede ahora:
+1. Navegar a un portal y realizar acciones (e.g., registrar un usuario)
+2. Ejecutar una consulta SQL para validar que los datos se guardaron en BD
+3. Comparar los datos del portal con los de la BD
+4. Reportar si la validación fue exitosa
+
+### Ejemplo de Configuración en Excel
+
+| URL | Nombre | Instruccion | ConsultaSQL | ValidarBD |
+|-----|--------|-------------|-------------|-----------|
+| https://portal.example.com/register | Registro Usuario | Registra un nuevo usuario con email test@example.com | SELECT * FROM usuarios WHERE email = 'test@example.com' | si |
+
+### Requisitos de BD
+
+- **PostgreSQL 10+**
+- **MySQL 5.7+**
+- **MongoDB 4.0+**
+
+Asegúrate de que la BD sea accesible desde el contenedor Docker y que las credenciales sean correctas.
+
 ## Notas Adicionales
 
 - **Playwright MCP**: El servicio `playwright-mcp` mantiene el contexto del navegador abierto y expone las herramientas a través del protocolo MCP para que el agente pueda interactuar con la web.
+- **MCP Toolbox for Databases**: Cuando `DB_ENABLED=si`, el agente carga automáticamente las herramientas de BD para ejecutar consultas, inserciones, actualizaciones y eliminaciones.
+

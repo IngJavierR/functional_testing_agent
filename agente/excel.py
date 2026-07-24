@@ -6,6 +6,16 @@ def leer_sitios(ruta_excel: str) -> List[Dict[str, Any]]:
     Lee el archivo Excel y devuelve una lista de diccionarios.
     Ignora las filas que no tengan URL.
     Si la URL no tiene http(s)://, se le añade https://.
+    
+    Columnas soportadas:
+    - url (obligatorio)
+    - nombre (opcional)
+    - instruccion (opcional)
+    - credref (opcional)
+    - pantallacompleta (opcional)
+    - esperasegundos (opcional)
+    - consultasql (opcional) - Consulta SQL para validar datos en BD
+    - validarbd (opcional) - "si" para ejecutar validación de BD
     """
     wb = openpyxl.load_workbook(ruta_excel, data_only=True)
     ws = wb.active
@@ -46,6 +56,13 @@ def leer_sitios(ruta_excel: str) -> List[Dict[str, Any]]:
             espera = int(espera) if espera else 2
         except ValueError:
             espera = 2
+        
+        # Nuevas columnas para BD
+        consulta_sql = fila.get("consultasql")
+        consulta_sql = str(consulta_sql).strip() if consulta_sql else ""
+        
+        validar_bd = fila.get("validarbd")
+        validar_bd = str(validar_bd).strip().lower() if validar_bd else "no"
             
         sitios.append({
             "url": url,
@@ -53,7 +70,10 @@ def leer_sitios(ruta_excel: str) -> List[Dict[str, Any]]:
             "instruccion": instruccion,
             "cred_ref": cred_ref,
             "pantalla_completa": pantalla_completa,
-            "espera_segundos": espera
+            "espera_segundos": espera,
+            "consulta_sql": consulta_sql,
+            "validar_bd": validar_bd
         })
         
     return sitios
+
