@@ -27,7 +27,10 @@ Debe contener una hoja con los siguientes encabezados (fila 1):
 - `CredRef` (Opcional): Referencia a una credencial en el archivo de secretos.
 - `PantallaCompleta` (Opcional): `si` o `no`.
 - `EsperaSegundos` (Opcional): Segundos a esperar antes de capturar (por defecto 2).
-- **🆕 `ConsultaSQL` (Opcional)**: Consulta SQL para validar datos en BD. Ej: `SELECT * FROM usuarios WHERE email = 'test@example.com'`
+- **🆕 `ConsultaSQL` (Opcional)**: Instrucción de validación en BD. Soporta DOS formatos:
+  - **SQL Explícito**: `SELECT * FROM usuarios WHERE email = 'test@example.com'`
+  - **Lenguaje Natural**: `Valida que el usuario se registró con nombre, edad y apellido`
+  - El agente interpretará automáticamente y ejecutará la consulta apropiada.
 - **🆕 `ValidarBD` (Opcional)**: `si` o `no`. Si es `si`, el agente ejecutará la consulta SQL después de completar la acción en el portal.
 
 ### 2. Archivo de Secretos (`secrets/credenciales.json`)
@@ -108,15 +111,48 @@ Puedes añadir una tarea cron en tu host para ejecutarlo periódicamente:
 
 Tu agente puede ahora:
 1. Navegar a un portal y realizar acciones (e.g., registrar un usuario)
-2. Ejecutar una consulta SQL para validar que los datos se guardaron en BD
+2. Interpretar y ejecutar consultas de validación (SQL o lenguaje natural)
 3. Comparar los datos del portal con los de la BD
 4. Reportar si la validación fue exitosa
 
-### Ejemplo de Configuración en Excel
+### Dos Formas de Especificar Validaciones
 
+#### 1️⃣ **Consulta SQL Explícita**
+Cuando sabes exactamente qué consultar:
+
+```
+ConsultaSQL: SELECT * FROM usuarios WHERE email = 'test@example.com'
+```
+
+#### 2️⃣ **Lenguaje Natural** (RECOMENDADO)
+Cuando quieres que el agente interprete y ejecute:
+
+```
+ConsultaSQL: Valida que el usuario se registró correctamente con nombre, edad y apellido
+```
+
+El agente automáticamente:
+- Interpreta la instrucción
+- Construye la consulta SQL apropiada
+- Ejecuta en BD
+- Compara resultados
+
+### Ejemplos de Configuración en Excel
+
+#### Ejemplo 1: SQL Explícito
 | URL | Nombre | Instruccion | ConsultaSQL | ValidarBD |
 |-----|--------|-------------|-------------|-----------|
-| https://portal.example.com/register | Registro Usuario | Registra un nuevo usuario con email test@example.com | SELECT * FROM usuarios WHERE email = 'test@example.com' | si |
+| https://portal.example.com/register | Registro Usuario | Registra nuevo usuario test@example.com | SELECT * FROM usuarios WHERE email = 'test@example.com' | si |
+
+#### Ejemplo 2: Lenguaje Natural
+| URL | Nombre | Instruccion | ConsultaSQL | ValidarBD |
+|-----|--------|-------------|-------------|-----------|
+| https://portal.example.com/register | Registro Usuario | Registra nuevo usuario con email test@example.com, nombre Juan y edad 30 | Valida que el usuario se creó con email, nombre y edad correctos | si |
+
+#### Ejemplo 3: Validación de Múltiples Campos
+| URL | Nombre | Instruccion | ConsultaSQL | ValidarBD |
+|-----|--------|-------------|-------------|-----------|
+| https://portal.example.com/profile | Actualizar Perfil | Actualiza el email a newemail@example.com | Verifica que el email se actualizó correctamente en la tabla de usuarios | si |
 
 ### Requisitos de BD
 
@@ -130,4 +166,5 @@ Asegúrate de que la BD sea accesible desde el contenedor Docker y que las crede
 
 - **Playwright MCP**: El servicio `playwright-mcp` mantiene el contexto del navegador abierto y expone las herramientas a través del protocolo MCP para que el agente pueda interactuar con la web.
 - **MCP Toolbox for Databases**: Cuando `DB_ENABLED=si`, el agente carga automáticamente las herramientas de BD para ejecutar consultas, inserciones, actualizaciones y eliminaciones.
+- **Interpretación Inteligente**: El agente puede interpretar instrucciones en lenguaje natural para validaciones complejas, permitiendo un testing más flexible y legible.
 

@@ -14,7 +14,10 @@ def leer_sitios(ruta_excel: str) -> List[Dict[str, Any]]:
     - credref (opcional)
     - pantallacompleta (opcional)
     - esperasegundos (opcional)
-    - consultasql (opcional) - Consulta SQL para validar datos en BD
+    - consultasql (opcional) - Consulta SQL EXPLÍCITA o en LENGUAJE NATURAL para validar datos en BD
+      Ejemplos:
+        SQL: "SELECT * FROM usuarios WHERE email = 'test@example.com'"
+        Natural: "Valida que el usuario se registró con nombre, edad y apellido"
     - validarbd (opcional) - "si" para ejecutar validación de BD
     """
     wb = openpyxl.load_workbook(ruta_excel, data_only=True)

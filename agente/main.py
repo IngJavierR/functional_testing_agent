@@ -76,7 +76,15 @@ async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
     
     # Agregar instrucción de validación de BD si está habilitada
     if validar_bd and consulta_sql and cfg.db_enabled.lower() == "si":
-        tarea += f"\n\nDESPUÉS de completar la acción anterior, VALIDA los datos en la base de datos ejecutando esta consulta SQL:\n{consulta_sql}\n\nCompara los datos del portal con los resultados de la BD y reporta si coinciden."
+        # Detectar si es SQL explícito o lenguaje natural
+        es_sql_explícito = consulta_sql.strip().upper().startswith(("SELECT", "INSERT", "UPDATE", "DELETE"))
+        
+        if es_sql_explícito:
+            # Consulta SQL explícita
+            tarea += f"\n\nDESPUÉS de completar la acción anterior, VALIDA los datos en la base de datos ejecutando esta consulta SQL:\n{consulta_sql}\n\nCompara los datos del portal con los resultados de la BD y reporta si coinciden."
+        else:
+            # Consulta en lenguaje natural
+            tarea += f"\n\nDESPUÉS de completar la acción anterior, VALIDA los datos en la base de datos según esta instrucción:\n{consulta_sql}\n\nInterpreta la instrucción, ejecuta la consulta SQL apropiada en la BD, compara los datos del portal con los resultados, y reporta si coinciden."
             
     logger.info(f"Invocando agente para {url}...")
     
