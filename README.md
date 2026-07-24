@@ -62,6 +62,12 @@ Crea un directorio `secrets` en la raíz del proyecto y añade un archivo `crede
    DB_NAME=tu_base_datos
    DB_USER=tu_usuario
    DB_PASSWORD=tu_contraseña
+   
+   # Herramientas de escritura (opcionales, deshabilitadas por defecto)
+   DB_ALLOW_INSERT=no   # Cambiar a "si" para permitir inserciones
+   DB_ALLOW_UPDATE=no   # Cambiar a "si" para permitir actualizaciones
+   DB_ALLOW_DELETE=no   # Cambiar a "si" para permitir eliminaciones
+   # SELECT siempre está habilitado cuando DB_ENABLED=si
    ```
 4. (Opcional) Ajusta otros parámetros como `TIMEOUT_SITIO` o `MAX_PASOS`.
 
@@ -162,9 +168,31 @@ El agente automáticamente:
 
 Asegúrate de que la BD sea accesible desde el contenedor Docker y que las credenciales sean correctas.
 
+### Permisos de Herramientas de BD
+
+Por defecto, el agente solo tiene acceso a **consultas de lectura (SELECT)**. Las herramientas de escritura están deshabilitadas por seguridad:
+
+| Herramienta | Habilitada por Defecto | Variable de Entorno | Descripción |
+|------------|----------------------|-------------------|------------|
+| **SELECT** | ✅ Sí | - | Consultas de lectura (siempre habilitada) |
+| **INSERT** | ❌ No | `DB_ALLOW_INSERT` | Inserciones de datos |
+| **UPDATE** | ❌ No | `DB_ALLOW_UPDATE` | Actualizaciones de datos |
+| **DELETE** | ❌ No | `DB_ALLOW_DELETE` | Eliminaciones de datos |
+
+Para habilitar herramientas de escritura, configura en `.env`:
+
+```env
+DB_ALLOW_INSERT=si   # Permitir inserciones
+DB_ALLOW_UPDATE=si   # Permitir actualizaciones
+DB_ALLOW_DELETE=si   # Permitir eliminaciones
+```
+
+⚠️ **Nota de Seguridad**: Solo habilita estas herramientas si es necesario. El agente solo ejecutará estas operaciones si las instrucciones lo requieren explícitamente.
+
 ## Notas Adicionales
 
 - **Playwright MCP**: El servicio `playwright-mcp` mantiene el contexto del navegador abierto y expone las herramientas a través del protocolo MCP para que el agente pueda interactuar con la web.
-- **MCP Toolbox for Databases**: Cuando `DB_ENABLED=si`, el agente carga automáticamente las herramientas de BD para ejecutar consultas, inserciones, actualizaciones y eliminaciones.
+- **MCP Toolbox for Databases**: Cuando `DB_ENABLED=si`, el agente carga automáticamente las herramientas de BD (solo lectura por defecto).
 - **Interpretación Inteligente**: El agente puede interpretar instrucciones en lenguaje natural para validaciones complejas, permitiendo un testing más flexible y legible.
+- **Control de Permisos**: Las herramientas de escritura (INSERT, UPDATE, DELETE) deben habilitarse explícitamente por razones de seguridad.
 

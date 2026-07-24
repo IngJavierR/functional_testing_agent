@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     db_user: str = Field(default="", alias="DB_USER")
     db_password: str = Field(default="", alias="DB_PASSWORD")
     db_enabled: str = Field(default="no", alias="DB_ENABLED")  # "si" para habilitar
+    
+    # Herramientas de BD (escritura)
+    db_allow_insert: str = Field(default="no", alias="DB_ALLOW_INSERT")  # "si" para permitir INSERT
+    db_allow_update: str = Field(default="no", alias="DB_ALLOW_UPDATE")  # "si" para permitir UPDATE
+    db_allow_delete: str = Field(default="no", alias="DB_ALLOW_DELETE")  # "si" para permitir DELETE
+    # SELECT siempre está habilitado cuando DB_ENABLED=si
 
     class Config:
         env_file = ".env"

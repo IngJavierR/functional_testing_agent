@@ -14,6 +14,12 @@ def crear_config_bd() -> Optional[Dict[str, Any]]:
     """
     Crea la configuración de BD basada en variables de entorno.
     Retorna None si BD no está habilitada.
+    
+    Por defecto:
+    - SELECT: Siempre habilitado (si DB_ENABLED=si)
+    - INSERT: Deshabilitado (requiere DB_ALLOW_INSERT=si)
+    - UPDATE: Deshabilitado (requiere DB_ALLOW_UPDATE=si)
+    - DELETE: Deshabilitado (requiere DB_ALLOW_DELETE=si)
     """
     if cfg.db_enabled.lower() != "si":
         logger.info("Base de datos deshabilitada (DB_ENABLED != 'si')")
@@ -30,9 +36,22 @@ def crear_config_bd() -> Optional[Dict[str, Any]]:
         "database": cfg.db_name,
         "user": cfg.db_user,
         "password": cfg.db_password,
+        # Herramientas habilitadas
+        "tools": {
+            "select": True,  # SELECT siempre habilitado
+            "insert": cfg.db_allow_insert.lower() == "si",
+            "update": cfg.db_allow_update.lower() == "si",
+            "delete": cfg.db_allow_delete.lower() == "si",
+        }
     }
     
     logger.info(f"Configuración de BD: {cfg.db_type} @ {cfg.db_host}:{cfg.db_port}/{cfg.db_name}")
+    logger.info(f"  Herramientas habilitadas:")
+    logger.info(f"    - SELECT: ✅ (siempre)")
+    logger.info(f"    - INSERT: {'✅' if config['tools']['insert'] else '❌'}")
+    logger.info(f"    - UPDATE: {'✅' if config['tools']['update'] else '❌'}")
+    logger.info(f"    - DELETE: {'✅' if config['tools']['delete'] else '❌'}")
+    
     return config
 
 
@@ -40,9 +59,38 @@ def construir_prompt_bd() -> str:
     """
     Construye un fragmento de prompt para el agente sobre capacidades de BD.
     Soporta tanto consultas SQL explícitas como consultas en lenguaje natural.
+    Solo muestra herramientas que están habilitadas.
     """
     if cfg.db_enabled.lower() != "si":
         return ""
+    
+    # Determinar qué herramientas están habilitadas
+    insert_enabled = cfg.db_allow_insert.lower() == "si"
+    update_enabled = cfg.db_allow_update.lower() == "si"
+    delete_enabled = cfg.db_allow_delete.lower() == "si"
+    
+    herramientas_disponibles = "- `db_query(sql)`: Ejecuta SELECT para verificar datos"
+    
+    if insert_enabled:
+        herramientas_disponibles += "\n- `db_insert(table, data)`: Inserta registros"
+    
+    if update_enabled:
+        herramientas_disponibles += "\n- `db_update(table, data)`: Actualiza registros"
+    
+    if delete_enabled:
+        herramientas_disponibles += "\n- `db_delete(table, where)`: Elimina registros"
+    
+    restricciones = ""
+    if not insert_enabled or not update_enabled or not delete_enabled:
+        restricciones = "\n⚠️  RESTRICCIONES: "
+        restricciones_list = []
+        if not insert_enabled:
+            restricciones_list.append("INSERT deshabilitado")
+        if not update_enabled:
+            restricciones_list.append("UPDATE deshabilitado")
+        if not delete_enabled:
+            restricciones_list.append("DELETE deshabilitado")
+        restricciones += ", ".join(restricciones_list)
     
     return f"""
 ## Capacidades de Base de Datos
@@ -59,10 +107,7 @@ Si la instrucción está en lenguaje natural, INTERPRETA Y EJECUTA:
 - Acción: Construye la consulta SQL apropiada y úsala
 
 Herramientas disponibles:
-- `db_query(sql)`: Ejecuta SELECT para verificar datos
-- `db_insert(table, data)`: Inserta registros
-- `db_update(table, data)`: Actualiza registros
-- `db_delete(table, where)`: Elimina registros
+{herramientas_disponibles}{restricciones}
 
 Tipo de BD: {cfg.db_type}
 Host: {cfg.db_host}:{cfg.db_port}
