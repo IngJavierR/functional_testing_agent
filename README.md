@@ -90,5 +90,4 @@ Puedes añadir una tarea cron en tu host para ejecutarlo periódicamente:
 
 ## Notas Adicionales
 
-- **Permisos de Archivos**: Si los reportes generados pertenecen a `root`, puedes descomentar la línea `user: "1000:1000"` en el `docker-compose.yml` y ajustarla a tu UID/GID.
 - **Playwright MCP**: El servicio `playwright-mcp` mantiene el contexto del navegador abierto y expone las herramientas a través del protocolo MCP para que el agente pueda interactuar con la web.
