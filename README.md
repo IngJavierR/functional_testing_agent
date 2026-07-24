@@ -1,4 +1,4 @@
-# Agente de Capturas Web
+# Agente de Testing Funcional
 
 Servicio automatizado que lee una lista de sitios desde un archivo Excel (`sitios.xlsx`), utiliza un **Agente de IA** para navegar y realizar acciones especificadas en lenguaje natural, toma capturas de pantalla, y genera un reporte en formato Word (`.docx`).
 
