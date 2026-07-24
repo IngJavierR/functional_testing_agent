@@ -74,17 +74,6 @@ docker run -d \
   -p 8931:8931 \
   --ipc=host \
   --security-opt seccomp=unconfined \
-  -e HOST=0.0.0.0 \
-  mcr.microsoft.com/playwright:jammy \
-  bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp install-browser firefox && npx @playwright/mcp --port 8931 --host 0.0.0.0 --headless --browser firefox"
-```
-
-```bash
-docker run -d \
-  --name playwright-mcp \
-  -p 8931:8931 \
-  --ipc=host \
-  --security-opt seccomp=unconfined \
   --env-file .env \
   -v "$(pwd)/data/capturas:/data/capturas" \
   mcr.microsoft.com/playwright:jammy \

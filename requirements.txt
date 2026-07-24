@@ -1,7 +1,8 @@
 deepagents>=0.1.2
 langchain-mcp-adapters>=0.1.0
+mcp>=1.28.1
 langchain-openai>=0.3.1
 openpyxl==3.1.5
 python-docx==1.1.2
-pydantic==2.10.6
-pydantic-settings==2.7.1
+pydantic>=2.11.0
+pydantic-settings>=2.7.1

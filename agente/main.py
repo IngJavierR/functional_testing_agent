@@ -55,7 +55,7 @@ async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
             with open(f"{debug_dir}/snapshot.txt", "w", encoding="utf-8") as f:
                 f.write(str(snap_res))
             
-            debug_captura_path = f"/data/capturas/debug_{filename}"
+            debug_captura_path = f"{cfg.outdir_capturas}/debug_{filename}"
             if os.path.exists(debug_captura_path):
                 with open(debug_captura_path, "rb") as src, open(f"{debug_dir}/screenshot.png", "wb") as dst:
                     dst.write(src.read())

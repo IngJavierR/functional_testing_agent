@@ -8,7 +8,7 @@ services:
       - ./data/capturas:/data/capturas
     # npx @playwright/mcp@latest --port 8931 --host 0.0.0.0
     command: >
-      bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp install-browser firefox && npx @playwright/mcp --port 8931 --host 0.0.0.0 --browser firefox --snapshot-mode $${SNAPSHOT_MODE:-full} $$( [ \"$$HEADLESS\" = \"si\" ] && echo \"--headless\" || echo \"\" ) --output-dir /data/capturas --image-responses omit"
+      bash -c "npm install -g @playwright/mcp@latest && npx @playwright/mcp install-browser firefox && npx @playwright/mcp --port 8931 --host 0.0.0.0 --allowed-hosts '*' --browser firefox --snapshot-mode $${SNAPSHOT_MODE:-full} $$( [ \"$$HEADLESS\" = \"si\" ] && echo \"--headless\" || echo \"\" ) --output-dir /data/capturas --image-responses omit"
     ports:
       - "8931:8931"
     networks:
@@ -17,16 +17,23 @@ services:
     ipc: host
     security_opt:
       - seccomp:unconfined
+    healthcheck:
+      test: ["CMD", "curl", "-s", "http://localhost:8931/mcp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
 
   agente:
     build: .
     env_file:
       - .env
     volumes:
-      - ./data:/data
-      - ./secrets:/secrets:ro
+      - ./data:/app/data
+      - ./secrets:/app/secrets:ro
     depends_on:
-      - playwright-mcp
+      playwright-mcp:
+        condition: service_healthy
     networks:
       - agente-net
     # Para que los reportes no queden como root, descomentar y ajustar al UID:GID del host

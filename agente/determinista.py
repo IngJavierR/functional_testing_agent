@@ -1,6 +1,7 @@
 import asyncio
 import logging
 from typing import List, Any
+from agente.config import cfg
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ async def ejecutar_determinista(sitio: dict, tools: List[Any]) -> dict:
         screenshot_result = await tool_screenshot.ainvoke({"filename": filename})
         
         img_bytes = None
-        captura_path = f"/data/capturas/{filename}"
+        captura_path = f"{cfg.outdir_capturas}/{filename}"
         if os.path.exists(captura_path):
             with open(captura_path, "rb") as f:
                 img_bytes = f.read()
