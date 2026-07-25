@@ -1,10 +1,11 @@
 """
-Módulo para gestionar conexiones a bases de datos via MCP Toolbox.
+Módulo para gestionar conexiones a bases de datos.
 Soporta PostgreSQL, MySQL y MongoDB.
+Proporciona herramientas para que el agente pueda consultar BD.
 """
 
 import logging
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from agente.config import cfg
 
 logger = logging.getLogger(__name__)
@@ -136,3 +137,4 @@ EJEMPLOS DE VALIDACIÓN:
   → BD Query: SELECT email FROM usuarios WHERE id=456
   → Validación: ¿email coincide con el nuevo?
 """
+

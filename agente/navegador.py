@@ -26,7 +26,10 @@ SYSTEM_PROMPT = (
 def obtener_cliente_y_modelo(cfg):
     """
     Devuelve el cliente MCP y el modelo LLM.
-    Carga Playwright MCP y, opcionalmente, Database MCP.
+    Carga Playwright MCP para navegación web.
+    
+    Nota: Las herramientas de BD se proporcionan como herramientas custom del agente,
+    no como MCP separado, para mayor flexibilidad y control.
     """
     logger.info(f"Conectando a MCP Playwright en {cfg.mcp_url} usando {cfg.mcp_transport}")
     
@@ -37,21 +40,10 @@ def obtener_cliente_y_modelo(cfg):
         }
     }
     
-    # Agregar MCP de BD si está habilitado
+    # Verificar configuración de BD
     db_config = crear_config_bd()
     if db_config:
-        logger.info(f"Cargando MCP Toolbox para {db_config['type']} BD")
-        servers_config["database"] = {
-            "command": "mcp-toolbox-databases",
-            "args": [
-                "--type", db_config["type"],
-                "--host", db_config["host"],
-                "--port", str(db_config["port"]),
-                "--database", db_config["database"],
-                "--user", db_config["user"],
-                "--password", db_config["password"],
-            ]
-        }
+        logger.info(f"Base de datos habilitada: {db_config['type']} @ {db_config['host']}:{db_config['port']}/{db_config['database']}")
     
     client = MultiServerMCPClient(servers_config)
     modelo = ChatOpenAI(model=cfg.openai_model, temperature=0, api_key=cfg.openai_api_key)

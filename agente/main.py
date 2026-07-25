@@ -113,7 +113,8 @@ async def procesar_sitio_con_agente(sitio, agente, tools) -> dict:
         for m in mensajes:
             if getattr(m, "type", "") == "ai" and getattr(m, "content", ""):
                 if isinstance(m.content, str):
-                    pasos.append(m.content[:200] + "..." if len(m.content) > 200 else m.content)
+                    pasos.append(m.content)
+                    #pasos.append(m.content[:200] + "..." if len(m.content) > 200 else m.content)
                     
         return {
             "estado": estado,
