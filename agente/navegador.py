@@ -1,7 +1,6 @@
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_openai import ChatOpenAI
 import logging
-from agente.base_datos import crear_config_bd, construir_prompt_bd
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +19,13 @@ SYSTEM_PROMPT = (
     "- Acepta cookies y banners de consentimiento si aparecen antes de navegar.\n"
     "- Inicia sesión cuando se te den credenciales.\n"
     "- No inventes URLs; parte de la URL dada. Si algo falla, reporta el motivo.\n"
-    + construir_prompt_bd()
+    "\n"
+    "VALIDACIÓN DE BASE DE DATOS (si está habilitada):\n"
+    "- Después de completar acciones en el portal, puedes validar los datos en la BD.\n"
+    "- Usa `db_get_schema` para entender la estructura de tablas y columnas.\n"
+    "- Usa `db_execute_query` para ejecutar SELECT y verificar que los datos se guardaron.\n"
+    "- Siempre compara: datos del portal vs resultados de la BD.\n"
+    "- Reporta claramente si los datos coinciden o hay discrepancias.\n"
 )
 
 def obtener_cliente_y_modelo(cfg):
@@ -28,8 +33,7 @@ def obtener_cliente_y_modelo(cfg):
     Devuelve el cliente MCP y el modelo LLM.
     Carga Playwright MCP para navegación web.
     
-    Nota: Las herramientas de BD se proporcionan como herramientas custom del agente,
-    no como MCP separado, para mayor flexibilidad y control.
+    Las herramientas de BD se agregan dinámicamente en main.py.
     """
     logger.info(f"Conectando a MCP Playwright en {cfg.mcp_url} usando {cfg.mcp_transport}")
     
@@ -39,11 +43,6 @@ def obtener_cliente_y_modelo(cfg):
             "transport": cfg.mcp_transport,
         }
     }
-    
-    # Verificar configuración de BD
-    db_config = crear_config_bd()
-    if db_config:
-        logger.info(f"Base de datos habilitada: {db_config['type']} @ {db_config['host']}:{db_config['port']}/{db_config['database']}")
     
     client = MultiServerMCPClient(servers_config)
     modelo = ChatOpenAI(model=cfg.openai_model, temperature=0, api_key=cfg.openai_api_key)

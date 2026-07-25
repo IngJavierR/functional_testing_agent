@@ -11,6 +11,7 @@ from agente.navegador import obtener_cliente_y_modelo, SYSTEM_PROMPT
 from deepagents import create_deep_agent
 from langchain_mcp_adapters.tools import load_mcp_tools
 from agente.determinista import ejecutar_determinista
+from agente.db_tools import get_database_schema, execute_sql_query, cleanup_database_connection
 from mcp.shared.exceptions import McpError
 from agente.reporte import generar_reporte
 
@@ -168,6 +169,12 @@ async def main():
                 
                 async with client.session("playwright") as session:
                     tools = await load_mcp_tools(session)
+                    
+                    # Agregar tools de BD si está habilitada
+                    if cfg.db_enabled.lower() == "si":
+                        tools.extend([get_database_schema, execute_sql_query])
+                        logger.info("Tools de BD agregadas al agente")
+                    
                     agente = create_deep_agent(model=modelo, tools=tools, system_prompt=SYSTEM_PROMPT)
                     
                     # Aislar sesiones navegando a about:blank
@@ -230,6 +237,9 @@ async def main():
     logger.info("Generando reporte Word...")
     ruta_reporte = generar_reporte(sitios_procesados, cfg)
     logger.info(f"Reporte generado exitosamente en: {ruta_reporte}")
+    
+    # Limpiar conexión a BD
+    await cleanup_database_connection()
 
 if __name__ == "__main__":
     asyncio.run(main())
